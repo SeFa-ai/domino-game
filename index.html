@@ -1,0 +1,912 @@
+<!DOCTYPE html>
+<html lang="az">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Domino — Telefon</title>
+<script src="/socket.io/socket.io.js"></script>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700;900&family=Outfit:wght@300;400;500;600&display=swap');
+
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+:root{
+  --bg:#0f0c07;--felt:#173325;--gold:#c8a84b;--gold2:#e8c97a;--gold3:#f5e0a0;
+  --ivory:#f5f0e8;--dark:#0a0804;--pip:#111;--card:#f7f3eb;
+  --red:#c0392b;--shadow:rgba(0,0,0,.7);--team0:#2563eb;--team1:#c0392b;
+}
+
+body{font-family:'Outfit',sans-serif;background:var(--bg);min-height:100dvh;color:var(--ivory);overflow-x:hidden}
+
+/* ── SCREENS ── */
+.screen{display:none;min-height:100dvh;flex-direction:column}
+.screen.active{display:flex}
+
+/* ── AUTH ── */
+#authScreen{background:radial-gradient(ellipse at 30% 20%,#1a1205 0%,var(--bg) 70%);align-items:center;justify-content:center;padding:24px}
+.auth-logo{font-family:'Playfair Display',serif;font-size:52px;color:var(--gold2);letter-spacing:8px;text-shadow:0 0 40px rgba(201,168,76,.3);margin-bottom:4px;text-align:center}
+.auth-sub{color:rgba(201,168,76,.5);font-size:12px;letter-spacing:4px;text-transform:uppercase;text-align:center;margin-bottom:40px}
+.auth-box{background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.2);border-radius:20px;padding:28px 24px;width:100%;max-width:360px;backdrop-filter:blur(10px)}
+.auth-tabs{display:flex;gap:0;margin-bottom:24px;border-radius:10px;overflow:hidden;border:1px solid rgba(201,168,76,.2)}
+.auth-tab{flex:1;padding:10px;text-align:center;cursor:pointer;font-size:13px;color:rgba(201,168,76,.5);transition:.2s;background:transparent;border:none;font-family:'Outfit',sans-serif}
+.auth-tab.active{background:rgba(201,168,76,.15);color:var(--gold2)}
+.field{margin-bottom:14px}
+.field label{display:block;font-size:11px;color:rgba(201,168,76,.6);letter-spacing:2px;text-transform:uppercase;margin-bottom:6px}
+.field input{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(201,168,76,.2);border-radius:10px;padding:12px 14px;color:var(--ivory);font-family:'Outfit',sans-serif;font-size:15px;outline:none;transition:.2s}
+.field input:focus{border-color:var(--gold);background:rgba(255,255,255,.09)}
+.field input::placeholder{color:rgba(245,240,232,.25)}
+.btn{display:block;width:100%;padding:14px;border:none;border-radius:12px;font-family:'Outfit',sans-serif;font-size:15px;font-weight:600;cursor:pointer;transition:.15s;letter-spacing:.5px;text-align:center}
+.btn:active{transform:scale(.97)}
+.btn-gold{background:linear-gradient(135deg,var(--gold),#9a6f2a);color:var(--dark);box-shadow:0 4px 20px rgba(201,168,76,.3)}
+.btn-outline{background:transparent;border:1px solid rgba(201,168,76,.3);color:var(--gold2)}
+.btn-sm{padding:9px 16px;font-size:13px;border-radius:9px;width:auto}
+.btn-danger{background:rgba(192,57,43,.15);border:1px solid rgba(192,57,43,.4);color:#e74c3c}
+.err{color:#e74c3c;font-size:13px;text-align:center;margin-top:10px;min-height:20px}
+.suc{color:#2ecc71;font-size:13px;text-align:center;margin-top:10px;min-height:20px}
+
+/* ── LOBBY ── */
+#lobbyScreen{background:radial-gradient(ellipse at 50% 0%,#1a1608 0%,var(--bg) 60%)}
+.lobby-header{display:flex;justify-content:space-between;align-items:center;padding:16px 16px 10px;border-bottom:1px solid rgba(201,168,76,.1)}
+.lobby-title{font-family:'Playfair Display',serif;font-size:22px;color:var(--gold2);letter-spacing:4px}
+.user-chip{display:flex;align-items:center;gap:8px;background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.2);border-radius:20px;padding:6px 12px;font-size:13px;color:var(--gold)}
+.avatar{width:26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#7a5020);display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--dark)}
+.lobby-tabs{display:flex;border-bottom:1px solid rgba(201,168,76,.1);overflow-x:auto}
+.ltab{flex-shrink:0;padding:12px 18px;font-size:12px;letter-spacing:2px;text-transform:uppercase;color:rgba(201,168,76,.4);cursor:pointer;border-bottom:2px solid transparent;transition:.2s}
+.ltab.active{color:var(--gold2);border-bottom-color:var(--gold)}
+.ltab-content{display:none;flex:1;overflow-y:auto;padding:16px}
+.ltab-content.active{display:block}
+
+/* Play tab */
+.mode-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px}
+.mode-card{background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.15);border-radius:14px;padding:18px 14px;cursor:pointer;transition:.2s;text-align:center}
+.mode-card:active{transform:scale(.97)}
+.mode-card.selected{border-color:var(--gold);background:rgba(201,168,76,.1)}
+.mode-icon{font-size:28px;margin-bottom:8px}
+.mode-name{font-size:14px;font-weight:600;color:var(--gold2);margin-bottom:3px}
+.mode-desc{font-size:11px;color:rgba(245,240,232,.4)}
+.section-title{font-size:11px;letter-spacing:3px;text-transform:uppercase;color:rgba(201,168,76,.5);margin-bottom:12px}
+.score-row{display:flex;gap:10px;margin-bottom:16px;align-items:flex-end}
+.score-opt{flex:1}
+.score-opt label{font-size:11px;color:rgba(201,168,76,.6);display:block;margin-bottom:5px}
+.score-opt input[type=range]{width:100%;accent-color:var(--gold)}
+.score-opt span{font-size:18px;font-weight:700;color:var(--gold2);display:block;text-align:center}
+.toggle-row{display:flex;gap:10px;margin-bottom:20px}
+.toggle-btn{flex:1;padding:9px;border-radius:9px;border:1px solid rgba(201,168,76,.2);background:transparent;color:rgba(245,240,232,.5);font-size:12px;cursor:pointer;font-family:'Outfit',sans-serif;transition:.2s}
+.toggle-btn.on{background:rgba(201,168,76,.15);border-color:var(--gold);color:var(--gold2)}
+
+/* Friends tab */
+.search-wrap{position:relative;margin-bottom:16px}
+.search-wrap input{width:100%;background:rgba(255,255,255,.06);border:1px solid rgba(201,168,76,.2);border-radius:12px;padding:11px 14px;color:var(--ivory);font-family:'Outfit',sans-serif;font-size:14px;outline:none}
+.search-results{background:rgba(20,16,8,.95);border:1px solid rgba(201,168,76,.2);border-radius:12px;margin-top:4px;overflow:hidden;display:none}
+.search-results.show{display:block}
+.search-item{padding:12px 14px;display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid rgba(255,255,255,.05)}
+.search-item:last-child{border-bottom:none}
+.friend-item{display:flex;align-items:center;gap:12px;padding:12px 0;border-bottom:1px solid rgba(255,255,255,.05)}
+.friend-avatar{width:38px;height:38px;border-radius:50%;background:linear-gradient(135deg,var(--gold),#7a5020);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;color:var(--dark);flex-shrink:0}
+.friend-info{flex:1}
+.friend-name{font-size:15px;font-weight:500}
+.friend-status{font-size:11px;color:rgba(245,240,232,.4)}
+.online-dot{width:8px;height:8px;border-radius:50%;background:#2ecc71;display:inline-block;margin-right:4px}
+.pending-badge{font-size:11px;color:var(--gold);background:rgba(201,168,76,.1);border:1px solid rgba(201,168,76,.3);border-radius:10px;padding:2px 8px}
+
+/* Rooms tab */
+.room-item{background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.1);border-radius:12px;padding:14px;margin-bottom:10px;display:flex;justify-content:space-between;align-items:center}
+.room-info .room-host{font-size:15px;font-weight:500}
+.room-info .room-meta{font-size:12px;color:rgba(245,240,232,.4);margin-top:2px}
+
+/* Stats tab */
+.stats-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.stat-card{background:rgba(255,255,255,.04);border:1px solid rgba(201,168,76,.1);border-radius:12px;padding:16px;text-align:center}
+.stat-val{font-family:'Playfair Display',serif;font-size:30px;color:var(--gold2);line-height:1}
+.stat-label{font-size:11px;color:rgba(245,240,232,.4);margin-top:6px;letter-spacing:1px}
+
+/* ── GAME SCREEN ── */
+#gameScreen{background:var(--bg)}
+.game-top{display:flex;justify-content:space-between;align-items:center;padding:10px 14px;background:rgba(0,0,0,.4)}
+.game-top-left{font-size:12px;color:var(--gold);letter-spacing:1px}
+.telefon-display{display:flex;gap:8px;align-items:center}
+.tel-score{text-align:center}
+.tel-score .wins{font-family:'Playfair Display',serif;font-size:22px;line-height:1}
+.tel-score .label{font-size:9px;letter-spacing:2px;color:rgba(245,240,232,.4)}
+.tel-vs{font-size:12px;color:rgba(245,240,232,.3);padding:0 4px}
+.tel-score.t0 .wins{color:#60a5fa}
+.tel-score.t1 .wins{color:#f87171}
+
+.opp-area{padding:8px 12px 4px}
+.opp-row{display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;min-height:28px}
+.opp-chip{display:flex;align-items:center;gap:6px;background:rgba(255,255,255,.06);border-radius:20px;padding:4px 10px;font-size:12px;margin-bottom:4px}
+.opp-name{color:var(--ivory)}
+.opp-count{color:var(--gold);font-weight:600}
+.tile-back-sm{width:22px;height:12px;background:linear-gradient(135deg,#2a6b4a,#1b4a32);border-radius:3px;border:1px solid rgba(201,168,76,.3)}
+
+.ends-strip{display:flex;justify-content:space-between;padding:4px 14px;font-size:12px;color:rgba(201,168,76,.5)}
+.ends-strip strong{color:var(--gold2)}
+.stock-badge{background:rgba(201,168,76,.1);border-radius:10px;padding:2px 10px;font-size:12px;color:var(--gold)}
+
+.board-scroll{overflow-x:auto;overflow-y:hidden;padding:10px 8px}
+.board{min-height:130px;background:radial-gradient(ellipse at center,#1e4535 0%,#173325 55%,#0f2019 100%);border-radius:14px;border:2px solid rgba(201,168,76,.18);padding:10px 8px;display:flex;align-items:center;flex-wrap:wrap;gap:3px;justify-content:center;position:relative;min-width:280px}
+.board-empty{color:rgba(201,168,76,.25);font-size:12px;letter-spacing:2px;text-transform:uppercase;pointer-events:none}
+.end-drop{width:14px;height:36px;border:2px dashed rgba(201,168,76,.55);border-radius:4px;cursor:pointer;display:flex;align-items:center;justify-content:center;color:var(--gold);font-size:11px;flex-shrink:0;transition:.15s}
+.end-drop:active{background:rgba(201,168,76,.15)}
+
+.msg-bar{text-align:center;padding:5px 14px;font-size:13px;color:var(--gold2);min-height:28px;letter-spacing:.3px}
+
+.controls-row{display:flex;gap:8px;padding:6px 14px;justify-content:center}
+
+.hand-area{padding:8px 12px 14px;background:linear-gradient(0deg,rgba(0,0,0,.5) 0%,transparent 100%)}
+.hand-label{font-size:10px;letter-spacing:3px;text-transform:uppercase;color:rgba(201,168,76,.5);margin-bottom:8px;text-align:center}
+.hand{display:flex;flex-wrap:wrap;gap:5px;justify-content:center;min-height:40px}
+
+/* TILE */
+.tile{display:inline-flex;background:var(--card);border-radius:5px;border:1.5px solid #d0c5ae;box-shadow:0 2px 8px var(--shadow),inset 0 1px 0 rgba(255,255,255,.85);cursor:pointer;transition:transform .12s,box-shadow .12s;user-select:none;flex-shrink:0}
+.tile.h{flex-direction:row;width:62px;height:31px}
+.tile.v{flex-direction:column;width:31px;height:62px}
+.tile-half{flex:1;display:flex;align-items:center;justify-content:center}
+.tile.h .tile-half:first-child{border-right:1.5px solid #b0a490}
+.tile.v .tile-half:first-child{border-bottom:1.5px solid #b0a490}
+.pip-grid{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:23px;height:23px}
+.pip{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+.pip::after{content:'';width:4.5px;height:4.5px;border-radius:50%;background:var(--pip);display:none}
+.pip.s::after{display:block}
+.tile.selected{transform:translateY(-7px);box-shadow:0 8px 18px rgba(201,168,76,.5);border-color:var(--gold)}
+.tile.playable{animation:glow 1.3s ease-in-out infinite}
+@keyframes glow{0%,100%{box-shadow:0 2px 8px var(--shadow)}50%{box-shadow:0 2px 14px rgba(201,168,76,.5)}}
+.tile.bt{cursor:default}
+
+/* CHAT */
+.chat-wrap{position:fixed;bottom:0;left:0;right:0;z-index:50;background:rgba(10,8,4,.95);border-top:1px solid rgba(201,168,76,.15);max-height:0;overflow:hidden;transition:max-height .3s}
+.chat-wrap.open{max-height:260px}
+.chat-msgs{height:180px;overflow-y:auto;padding:10px 14px;display:flex;flex-direction:column;gap:4px}
+.chat-msg{font-size:13px;color:rgba(245,240,232,.7)}
+.chat-msg .cm-name{color:var(--gold);font-weight:600;margin-right:4px}
+.chat-input-row{display:flex;gap:8px;padding:8px 14px}
+.chat-input-row input{flex:1;background:rgba(255,255,255,.08);border:1px solid rgba(201,168,76,.2);border-radius:10px;padding:10px 12px;color:var(--ivory);font-family:'Outfit',sans-serif;font-size:14px;outline:none}
+.chat-btn{background:rgba(201,168,76,.2);border:1px solid rgba(201,168,76,.3);color:var(--gold);border-radius:10px;padding:10px 14px;cursor:pointer;font-size:16px}
+
+/* OVERLAYS */
+.overlay{position:fixed;inset:0;background:rgba(8,5,0,.9);display:flex;align-items:center;justify-content:center;z-index:200;animation:fadein .25s}
+@keyframes fadein{from{opacity:0}to{opacity:1}}
+.overlay-box{background:linear-gradient(160deg,#261c07,#140f04);border:1px solid rgba(201,168,76,.35);border-radius:18px;padding:28px 24px;text-align:center;max-width:320px;width:92%;box-shadow:0 20px 60px rgba(0,0,0,.8)}
+.overlay-box h2{font-family:'Playfair Display',serif;font-size:26px;color:var(--gold2);margin-bottom:8px}
+.overlay-box p{color:rgba(245,240,232,.6);font-size:14px;margin-bottom:20px;line-height:1.6}
+.score-table{width:100%;margin-bottom:18px;font-size:14px}
+.score-table td{padding:6px 8px}
+.score-table .t0{color:#60a5fa}.score-table .t1{color:#f87171}
+
+/* INVITE TOAST */
+.invite-toast{position:fixed;top:16px;left:50%;transform:translateX(-50%);background:rgba(26,20,8,.97);border:1px solid rgba(201,168,76,.4);border-radius:14px;padding:16px 20px;z-index:300;max-width:300px;width:90%;animation:slidein .3s;box-shadow:0 8px 30px rgba(0,0,0,.6)}
+@keyframes slidein{from{transform:translateX(-50%) translateY(-20px);opacity:0}to{transform:translateX(-50%) translateY(0);opacity:1}}
+.invite-toast p{font-size:14px;color:var(--ivory);margin-bottom:12px}
+.invite-toast-btns{display:flex;gap:8px}
+
+/* Turn indicator */
+.turn-banner{text-align:center;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:rgba(201,168,76,.5);padding:3px}
+.turn-banner.my-turn{color:var(--gold2)}
+</style>
+</head>
+<body>
+
+<!-- ── AUTH SCREEN ── -->
+<div id="authScreen" class="screen active">
+  <div class="auth-logo">DOMINO</div>
+  <div class="auth-sub">TELEFON • ÇOXOYUNÇU</div>
+  <div class="auth-box">
+    <div class="auth-tabs">
+      <button class="auth-tab active" onclick="switchAuth('login')">GİRİŞ</button>
+      <button class="auth-tab" onclick="switchAuth('register')">QEYDİYYAT</button>
+    </div>
+    <div id="loginForm">
+      <div class="field"><label>E-poçt</label><input type="email" id="loginEmail" placeholder="email@example.com"></div>
+      <div class="field"><label>Şifrə</label><input type="password" id="loginPass" placeholder="••••••"></div>
+      <button class="btn btn-gold" onclick="doLogin()">Daxil ol</button>
+    </div>
+    <div id="registerForm" style="display:none">
+      <div class="field"><label>İstifadəçi adı</label><input type="text" id="regName" placeholder="istifadechi_adi"></div>
+      <div class="field"><label>E-poçt</label><input type="email" id="regEmail" placeholder="email@example.com"></div>
+      <div class="field"><label>Şifrə</label><input type="password" id="regPass" placeholder="Ən az 6 simvol"></div>
+      <button class="btn btn-gold" onclick="doRegister()">Qeydiyyat</button>
+    </div>
+    <div class="err" id="authErr"></div>
+  </div>
+</div>
+
+<!-- ── LOBBY SCREEN ── -->
+<div id="lobbyScreen" class="screen">
+  <div class="lobby-header">
+    <div class="lobby-title">DOMINO</div>
+    <div class="user-chip">
+      <div class="avatar" id="avatarLetter">?</div>
+      <span id="lobbyUsername">—</span>
+    </div>
+  </div>
+  <div class="lobby-tabs">
+    <div class="ltab active" onclick="switchLTab('play')">OYNA</div>
+    <div class="ltab" onclick="switchLTab('friends')">DOSTLAR</div>
+    <div class="ltab" onclick="switchLTab('rooms')">OTAQLAR</div>
+    <div class="ltab" onclick="switchLTab('stats')">STATİSTİKA</div>
+  </div>
+
+  <!-- PLAY TAB -->
+  <div class="ltab-content active" id="playTab">
+    <div class="section-title">Oyun rejimi</div>
+    <div class="mode-grid">
+      <div class="mode-card selected" onclick="selectMode('1v1',this)">
+        <div class="mode-icon">⚔️</div>
+        <div class="mode-name">1 v 1</div>
+        <div class="mode-desc">Tək-tək</div>
+      </div>
+      <div class="mode-card" onclick="selectMode('2v2',this)">
+        <div class="mode-icon">🤝</div>
+        <div class="mode-name">2 v 2</div>
+        <div class="mode-desc">Komanda</div>
+      </div>
+      <div class="mode-card" onclick="selectMode('bot',this)">
+        <div class="mode-icon">🤖</div>
+        <div class="mode-name">Botla</div>
+        <div class="mode-desc">Tək oyna</div>
+      </div>
+      <div class="mode-card" onclick="selectMode('tournament',this)">
+        <div class="mode-icon">🏆</div>
+        <div class="mode-name">Turnir</div>
+        <div class="mode-desc">4 oyunçu</div>
+      </div>
+    </div>
+
+    <div class="section-title">Telefon sayı</div>
+    <div class="toggle-row">
+      <button class="toggle-btn on" id="tbWins" onclick="setScoreMode('wins')">Oyun sayı</button>
+      <button class="toggle-btn on" id="tbPts" onclick="setScoreMode('points')">Nöqtə</button>
+    </div>
+    <div class="score-row">
+      <div class="score-opt" id="winsOpt">
+        <label>Telefon üçün oyun</label>
+        <input type="range" id="telefonRange" min="1" max="10" value="5" oninput="document.getElementById('telefonVal').textContent=this.value">
+        <span id="telefonVal">5</span>
+      </div>
+      <div class="score-opt" id="ptsOpt">
+        <label>Nöqtə hədəfi</label>
+        <input type="range" id="pointRange" min="50" max="500" step="25" value="150" oninput="document.getElementById('pointVal').textContent=this.value">
+        <span id="pointVal">150</span>
+      </div>
+    </div>
+
+    <button class="btn btn-gold" onclick="createRoom()">Otaq Yarat</button>
+    <div style="margin-top:12px;text-align:center;color:rgba(245,240,232,.4);font-size:13px">— və ya —</div>
+    <div style="display:flex;gap:8px;margin-top:12px">
+      <input id="joinCodeInput" style="flex:1;background:rgba(255,255,255,.06);border:1px solid rgba(201,168,76,.2);border-radius:12px;padding:12px 14px;color:var(--ivory);font-size:14px;font-family:'Outfit',sans-serif;outline:none" placeholder="Otaq kodu daxil et">
+      <button class="btn btn-outline btn-sm" onclick="joinRoom()">Qoşul</button>
+    </div>
+    <div class="err" id="playErr"></div>
+    <div class="suc" id="playSuc"></div>
+  </div>
+
+  <!-- FRIENDS TAB -->
+  <div class="ltab-content" id="friendsTab">
+    <div class="section-title">İstifadəçi axtar</div>
+    <div class="search-wrap">
+      <input id="searchInput" placeholder="İstifadəçi adı yaz..." oninput="searchUsers(this.value)">
+      <div class="search-results" id="searchResults"></div>
+    </div>
+    <div class="section-title" style="margin-top:16px">Dostlar</div>
+    <div id="friendsList"><div style="color:rgba(245,240,232,.3);font-size:14px">Hələ dost yoxdur</div></div>
+  </div>
+
+  <!-- ROOMS TAB -->
+  <div class="ltab-content" id="roomsTab">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px">
+      <div class="section-title" style="margin-bottom:0">Açıq otaqlar</div>
+      <button class="btn btn-outline btn-sm" onclick="loadRooms()">Yenilə</button>
+    </div>
+    <div id="roomsList"></div>
+  </div>
+
+  <!-- STATS TAB -->
+  <div class="ltab-content" id="statsTab">
+    <div class="stats-grid" id="statsGrid">
+      <div class="stat-card"><div class="stat-val">—</div><div class="stat-label">Oyunlar</div></div>
+      <div class="stat-card"><div class="stat-val">—</div><div class="stat-label">Qalibiyyət</div></div>
+      <div class="stat-card"><div class="stat-val">—</div><div class="stat-label">Telefon</div></div>
+      <div class="stat-card"><div class="stat-val">—</div><div class="stat-label">Nöqtə</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- ── GAME SCREEN ── -->
+<div id="gameScreen" class="screen">
+  <div class="game-top">
+    <div>
+      <div class="game-top-left" id="roomCodeDisplay">—</div>
+      <div class="turn-banner" id="turnBanner">Gözlənilir...</div>
+    </div>
+    <div class="telefon-display">
+      <div class="tel-score t0">
+        <div class="wins" id="tel0wins">0</div>
+        <div class="label" id="tel0label">BİZ</div>
+      </div>
+      <div class="tel-vs">:</div>
+      <div class="tel-score t1">
+        <div class="wins" id="tel1wins">0</div>
+        <div class="label">ONLAR</div>
+      </div>
+    </div>
+    <button class="btn btn-outline btn-sm" onclick="toggleChat()" style="font-size:18px;padding:6px 12px">💬</button>
+  </div>
+
+  <div class="opp-area">
+    <div class="opp-row" id="oppRow"></div>
+  </div>
+
+  <div class="ends-strip">
+    <div>← <strong id="gLeftEnd">—</strong></div>
+    <div class="stock-badge">📦 <span id="gStock">0</span></div>
+    <div><strong id="gRightEnd">—</strong> →</div>
+  </div>
+
+  <div class="board-scroll">
+    <div class="board" id="gBoard"><div class="board-empty">Oyun başlamayıb</div></div>
+  </div>
+
+  <div class="msg-bar" id="gMsg">Hazırlanır...</div>
+
+  <div class="controls-row">
+    <button class="btn btn-outline btn-sm" id="gDrawBtn" onclick="sendDraw()">📥 Daş Götür</button>
+    <button class="btn btn-outline btn-sm" onclick="sendPass()">⏭ Pas</button>
+    <button class="btn btn-danger btn-sm" onclick="leaveGame()">Çıx</button>
+  </div>
+
+  <div class="hand-area">
+    <div class="hand-label">SİZİN ƏLINIZDƏKILƏR</div>
+    <div class="hand" id="gHand"></div>
+  </div>
+</div>
+
+<!-- CHAT -->
+<div class="chat-wrap" id="chatWrap">
+  <div class="chat-msgs" id="chatMsgs"></div>
+  <div class="chat-input-row">
+    <input id="chatInput" placeholder="Mesaj yaz..." onkeydown="if(event.key==='Enter')sendChat()">
+    <button class="chat-btn" onclick="sendChat()">➤</button>
+  </div>
+</div>
+
+<script>
+// ── CONFIG ──────────────────────────────────────────────────────────────────
+const SERVER = window.location.origin;
+let socket = null;
+let token = localStorage.getItem('domino_token');
+let myUser = JSON.parse(localStorage.getItem('domino_user') || 'null');
+let currentRoom = null;
+let selectedTile = null;
+let myHand = [];
+let currentGameState = null;
+let scoreMode = 'both'; // 'wins', 'points', 'both'
+
+// ── INIT ────────────────────────────────────────────────────────────────────
+window.onload = () => {
+  if (token && myUser) {
+    showLobby();
+    connectSocket();
+  }
+};
+
+function connectSocket() {
+  socket = io(SERVER);
+
+  socket.on('connect', () => {
+    socket.emit('auth', token);
+  });
+
+  socket.on('auth_ok', (u) => {
+    myUser = u;
+    localStorage.setItem('domino_user', JSON.stringify(u));
+    updateLobbyUI();
+    loadFriends();
+    loadStats();
+  });
+
+  socket.on('auth_error', () => logout());
+
+  socket.on('room_created', ({ roomId, room }) => {
+    currentRoom = room;
+    document.getElementById('playSuc').textContent = `Otaq yaradıldı! Kod: ${roomId}`;
+    document.getElementById('playErr').textContent = '';
+    if (room.mode === 'bot') {
+      enterGame(room);
+    }
+  });
+
+  socket.on('player_joined', ({ players, room }) => {
+    currentRoom = room;
+    if (currentRoom?.id) document.getElementById('playSuc').textContent = `Oyunçu qoşuldu (${players.length}/${room.maxPlayers})`;
+  });
+
+  socket.on('room_joined', ({ room }) => {
+    currentRoom = room;
+    if (room.status === 'playing') enterGame(room);
+  });
+
+  socket.on('round_start', () => {
+    if (currentRoom) enterGame(currentRoom);
+    setGMsg('Yeni raund başlayır!');
+  });
+
+  socket.on('game_state', (state) => {
+    currentGameState = state;
+    renderGame(state);
+  });
+
+  socket.on('round_end', (data) => {
+    showRoundEnd(data);
+  });
+
+  socket.on('match_over', (data) => {
+    showMatchOver(data);
+  });
+
+  socket.on('error', (msg) => {
+    setGMsg('⚠️ ' + msg);
+    document.getElementById('playErr').textContent = msg;
+  });
+
+  socket.on('chat_message', ({ from, message }) => {
+    addChat(from, message);
+  });
+
+  socket.on('rooms_list', (rooms) => {
+    renderRooms(rooms);
+  });
+
+  socket.on('friend_online', ({ username }) => {
+    addChat('🟢 Sistem', `${username} onlayn oldu`);
+    loadFriends();
+  });
+
+  socket.on('game_invite', ({ fromName, fromId, roomId }) => {
+    showInvite(fromName, fromId, roomId);
+  });
+
+  socket.on('player_disconnected', ({ username }) => {
+    setGMsg(`⚠️ ${username} əlaqəni kəsdi`);
+  });
+}
+
+// ── AUTH ────────────────────────────────────────────────────────────────────
+function switchAuth(tab) {
+  document.getElementById('loginForm').style.display = tab === 'login' ? 'block' : 'none';
+  document.getElementById('registerForm').style.display = tab === 'register' ? 'block' : 'none';
+  document.querySelectorAll('.auth-tab').forEach((t, i) => t.classList.toggle('active', (i === 0) === (tab === 'login')));
+  document.getElementById('authErr').textContent = '';
+}
+
+async function doLogin() {
+  const email = document.getElementById('loginEmail').value;
+  const password = document.getElementById('loginPass').value;
+  const res = await apiFetch('/api/login', 'POST', { email, password });
+  if (res.error) { document.getElementById('authErr').textContent = res.error; return; }
+  saveAuth(res);
+}
+
+async function doRegister() {
+  const username = document.getElementById('regName').value;
+  const email = document.getElementById('regEmail').value;
+  const password = document.getElementById('regPass').value;
+  const res = await apiFetch('/api/register', 'POST', { username, email, password });
+  if (res.error) { document.getElementById('authErr').textContent = res.error; return; }
+  saveAuth(res);
+}
+
+function saveAuth(res) {
+  token = res.token; myUser = res.user;
+  localStorage.setItem('domino_token', token);
+  localStorage.setItem('domino_user', JSON.stringify(myUser));
+  showLobby();
+  connectSocket();
+}
+
+function logout() {
+  localStorage.clear();
+  location.reload();
+}
+
+// ── LOBBY ────────────────────────────────────────────────────────────────────
+function showLobby() {
+  show('lobbyScreen');
+  updateLobbyUI();
+}
+
+function updateLobbyUI() {
+  if (!myUser) return;
+  document.getElementById('lobbyUsername').textContent = myUser.username;
+  document.getElementById('avatarLetter').textContent = myUser.username[0].toUpperCase();
+}
+
+function switchLTab(tab) {
+  document.querySelectorAll('.ltab').forEach(t => t.classList.remove('active'));
+  document.querySelectorAll('.ltab-content').forEach(t => t.classList.remove('active'));
+  const tabs = ['play','friends','rooms','stats'];
+  document.querySelectorAll('.ltab')[tabs.indexOf(tab)].classList.add('active');
+  document.getElementById(tab + 'Tab').classList.add('active');
+  if (tab === 'rooms') loadRooms();
+  if (tab === 'stats') loadStats();
+  if (tab === 'friends') loadFriends();
+}
+
+// Mode
+let selectedMode = '1v1';
+function selectMode(mode, el) {
+  selectedMode = mode;
+  document.querySelectorAll('.mode-card').forEach(c => c.classList.remove('selected'));
+  el.classList.add('selected');
+}
+
+function setScoreMode(mode) {
+  // toggle both modes
+  const wBtn = document.getElementById('tbWins'), pBtn = document.getElementById('tbPts');
+  if (mode === 'wins') wBtn.classList.toggle('on');
+  if (mode === 'points') pBtn.classList.toggle('on');
+  const w = wBtn.classList.contains('on'), p = pBtn.classList.contains('on');
+  scoreMode = (w && p) ? 'both' : w ? 'wins' : p ? 'points' : 'wins';
+}
+
+// Room actions
+function createRoom() {
+  if (!socket) return;
+  document.getElementById('playErr').textContent = '';
+  document.getElementById('playSuc').textContent = '';
+  socket.emit('create_room', {
+    mode: selectedMode,
+    telefonTarget: parseInt(document.getElementById('telefonRange').value),
+    pointTarget: parseInt(document.getElementById('pointRange').value),
+    scoreMode
+  });
+}
+
+function joinRoom() {
+  const code = document.getElementById('joinCodeInput').value.trim().toUpperCase();
+  if (!code) return;
+  socket.emit('join_room', { roomId: code });
+}
+
+function loadRooms() {
+  if (socket) socket.emit('get_rooms');
+}
+
+function renderRooms(rooms) {
+  const el = document.getElementById('roomsList');
+  if (!rooms.length) { el.innerHTML = '<div style="color:rgba(245,240,232,.3);font-size:14px">Açıq otaq yoxdur</div>'; return; }
+  el.innerHTML = rooms.map(r => `
+    <div class="room-item">
+      <div class="room-info">
+        <div class="room-host">${r.host}</div>
+        <div class="room-meta">${modeLabel(r.mode)} • ${r.players}/${r.max} oyunçu • Kod: ${r.id}</div>
+      </div>
+      <button class="btn btn-outline btn-sm" onclick="quickJoin('${r.id}')">Qoşul</button>
+    </div>`).join('');
+}
+
+function modeLabel(m) {
+  return {1:'1v1',2:'2v2',bot:'Bot',tournament:'Turnir'}[m] || m;
+}
+
+function quickJoin(id) {
+  document.getElementById('joinCodeInput').value = id;
+  socket.emit('join_room', { roomId: id });
+}
+
+// Friends
+async function searchUsers(q) {
+  if (q.length < 2) { document.getElementById('searchResults').classList.remove('show'); return; }
+  const users = await apiFetch(`/api/user/search?q=${encodeURIComponent(q)}`, 'GET', null, true);
+  const el = document.getElementById('searchResults');
+  if (!users.length) { el.innerHTML = '<div class="search-item" style="color:rgba(245,240,232,.4)">Tapılmadı</div>'; el.classList.add('show'); return; }
+  el.innerHTML = users.map(u => `
+    <div class="search-item">
+      <span>${u.username}</span>
+      <button class="btn btn-outline btn-sm" onclick="addFriend('${u.id}')">Dost əlavə et</button>
+    </div>`).join('');
+  el.classList.add('show');
+}
+
+async function addFriend(friendId) {
+  await apiFetch('/api/friends/add', 'POST', { friendId }, true);
+  loadFriends();
+  document.getElementById('searchResults').classList.remove('show');
+  document.getElementById('searchInput').value = '';
+}
+
+async function acceptFriend(friendId) {
+  await apiFetch('/api/friends/accept', 'POST', { friendId }, true);
+  loadFriends();
+}
+
+async function loadFriends() {
+  const friends = await apiFetch('/api/friends', 'GET', null, true);
+  const el = document.getElementById('friendsList');
+  if (!friends || !friends.length) { el.innerHTML = '<div style="color:rgba(245,240,232,.3);font-size:14px">Hələ dost yoxdur</div>'; return; }
+
+  el.innerHTML = friends.map(f => {
+    const accepted = f.my_status === 'accepted' && f.their_status === 'accepted';
+    const pending = f.their_status === 'pending' && f.my_status !== 'accepted';
+    const iRequested = f.my_status === 'pending';
+    let actions = '';
+    if (pending) actions = `<button class="btn btn-outline btn-sm" onclick="acceptFriend('${f.id}')">Qəbul et</button>`;
+    else if (iRequested) actions = `<span class="pending-badge">Gözlənilir</span>`;
+    else if (accepted && currentRoom) actions = `<button class="btn btn-outline btn-sm" onclick="inviteFriend('${f.id}')">Dəvət et</button>`;
+
+    return `<div class="friend-item">
+      <div class="friend-avatar">${f.username[0].toUpperCase()}</div>
+      <div class="friend-info">
+        <div class="friend-name">${f.username}</div>
+        <div class="friend-status">${accepted ? '<span class="online-dot"></span>Qeydiyyatlı' : 'Gözlənilir'}</div>
+      </div>
+      ${actions}
+    </div>`;
+  }).join('');
+}
+
+function inviteFriend(friendId) {
+  if (!currentRoom) return;
+  socket.emit('invite_friend', { friendId, roomId: currentRoom.id });
+}
+
+function showInvite(fromName, fromId, roomId) {
+  const t = document.createElement('div');
+  t.className = 'invite-toast';
+  t.innerHTML = `<p>🎲 <b>${fromName}</b> sizi oyuna dəvət edir</p>
+    <div class="invite-toast-btns">
+      <button class="btn btn-gold btn-sm" onclick="acceptInvite('${roomId}',this.closest('.invite-toast'))">Qəbul et</button>
+      <button class="btn btn-outline btn-sm" onclick="this.closest('.invite-toast').remove()">Rədd et</button>
+    </div>`;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 15000);
+}
+
+function acceptInvite(roomId, toast) {
+  toast.remove();
+  socket.emit('join_room', { roomId });
+}
+
+async function loadStats() {
+  if (!myUser) return;
+  const s = await apiFetch(`/api/stats/${myUser.id}`, 'GET');
+  const el = document.getElementById('statsGrid');
+  el.innerHTML = `
+    <div class="stat-card"><div class="stat-val">${s.games_played||0}</div><div class="stat-label">Oyunlar</div></div>
+    <div class="stat-card"><div class="stat-val">${s.games_won||0}</div><div class="stat-label">Qalibiyyət</div></div>
+    <div class="stat-card"><div class="stat-val">${s.telefon_won||0}</div><div class="stat-label">Telefon</div></div>
+    <div class="stat-card"><div class="stat-val">${s.total_points||0}</div><div class="stat-label">Nöqtə</div></div>`;
+}
+
+// ── GAME ─────────────────────────────────────────────────────────────────────
+function enterGame(room) {
+  currentRoom = room;
+  show('gameScreen');
+  document.getElementById('roomCodeDisplay').textContent = 'KOD: ' + room.id;
+  document.getElementById('tel0label').textContent = room.mode === '2v2' ? 'KOMANDA 1' : 'SİZ';
+  renderTelefonScore(room.telefon);
+  selectedTile = null;
+}
+
+function leaveGame() {
+  if (confirm('Oyundan çıxmaq istəyirsiniz?')) {
+    currentRoom = null;
+    show('lobbyScreen');
+  }
+}
+
+function sendDraw() { if (socket) socket.emit('draw_tile'); }
+function sendPass() { if (socket) socket.emit('pass_turn'); }
+
+function selectTile(idx) {
+  const tile = myHand[idx];
+  if (!currentGameState || currentGameState.currentPlayer !== myUser.userId) {
+    setGMsg('Sizin növbə deyil!'); return;
+  }
+  if (selectedTile && selectedTile.a === tile.a && selectedTile.b === tile.b) {
+    selectedTile = null; renderGameHand(); return;
+  }
+  selectedTile = tile;
+
+  const state = currentGameState;
+  if (state.board.length === 0) { playTile('right'); return; }
+  const pL = canPlay(tile, state.leftEnd), pR = canPlay(tile, state.rightEnd);
+  if (!pL && !pR) { setGMsg('Bu daşı oynaya bilməzsən'); selectedTile = null; renderGameHand(); return; }
+  if (pL && pR && state.leftEnd !== state.rightEnd) { setGMsg('← Sol ya → Sağ tərəfə vur'); renderGameHand(); return; }
+  playTile(pL ? 'left' : 'right');
+}
+
+function clickEnd(side) {
+  if (selectedTile) playTile(side);
+}
+
+function playTile(side) {
+  if (!selectedTile || !socket) return;
+  socket.emit('play_tile', { tile: selectedTile, side });
+  selectedTile = null;
+}
+
+function canPlay(tile, end) {
+  return end === null || tile.a === end || tile.b === end;
+}
+
+function renderGame(state) {
+  myHand = state.myHand || [];
+
+  // Telefon
+  renderTelefonScore(state.telefon);
+
+  // Ends
+  document.getElementById('gLeftEnd').textContent = state.leftEnd !== null ? state.leftEnd : '—';
+  document.getElementById('gRightEnd').textContent = state.rightEnd !== null ? state.rightEnd : '—';
+  document.getElementById('gStock').textContent = state.stockCount;
+
+  // Turn
+  const isMyTurn = state.currentPlayer === myUser.userId;
+  const curName = state.players?.find(p => p.id === state.currentPlayer)?.name || '...';
+  document.getElementById('turnBanner').textContent = isMyTurn ? '✅ SİZİN NÖVBƏ' : `⏳ ${curName}`;
+  document.getElementById('turnBanner').className = 'turn-banner' + (isMyTurn ? ' my-turn' : '');
+
+  // Opponents
+  const oppRow = document.getElementById('oppRow');
+  const others = state.players?.filter(p => p.id !== myUser.userId) || [];
+  oppRow.innerHTML = others.map(p => {
+    const cnt = state.handCounts[p.id] || 0;
+    const isActive = state.currentPlayer === p.id;
+    return `<div class="opp-chip" style="${isActive ? 'border:1px solid var(--gold)' : ''}">
+      <span class="opp-name">${p.name}</span>
+      <span class="opp-count">${cnt}</span>
+      <div class="tile-back-sm"></div>
+    </div>`;
+  }).join('');
+
+  // Board
+  renderBoard(state);
+
+  // Hand
+  renderGameHand();
+
+  // Draw button
+  document.getElementById('gDrawBtn').disabled = !isMyTurn;
+}
+
+function renderTelefonScore(tel) {
+  if (!tel) return;
+  document.getElementById('tel0wins').textContent = tel.team0Wins + (tel.team0Points ? ` (${tel.team0Points})` : '');
+  document.getElementById('tel1wins').textContent = tel.team1Wins + (tel.team1Points ? ` (${tel.team1Points})` : '');
+}
+
+function renderBoard(state) {
+  const el = document.getElementById('gBoard');
+  if (!state.board || state.board.length === 0) {
+    el.innerHTML = '<div class="board-empty">Oyun başlamayıb</div>'; return;
+  }
+  const isMyTurn = state.currentPlayer === myUser.userId;
+  const showLeft = isMyTurn && selectedTile && canPlay(selectedTile, state.leftEnd);
+  const showRight = isMyTurn && selectedTile && canPlay(selectedTile, state.rightEnd);
+  let h = '';
+  if (showLeft) h += `<div class="end-drop" onclick="clickEnd('left')">←</div>`;
+  const vis = state.board.slice(-14);
+  h += vis.map(t => tileHTML(t, 'bt', '')).join('');
+  if (showRight) h += `<div class="end-drop" onclick="clickEnd('right')">→</div>`;
+  el.innerHTML = h;
+}
+
+function renderGameHand() {
+  const state = currentGameState;
+  const isMyTurn = state && state.currentPlayer === myUser.userId;
+  document.getElementById('gHand').innerHTML = myHand.map((t, i) => {
+    const isSel = selectedTile && selectedTile.a === t.a && selectedTile.b === t.b;
+    const playable = isMyTurn && !isSel && (!state?.board?.length || canPlay(t, state.leftEnd) || canPlay(t, state.rightEnd));
+    return tileHTML(t, (isSel ? 'selected' : '') + (playable ? ' playable' : ''), `onclick="selectTile(${i})"`);
+  }).join('');
+}
+
+const PP = {0:[],1:[4],2:[0,8],3:[0,4,8],4:[0,2,6,8],5:[0,2,4,6,8],6:[0,2,3,5,6,8]};
+function pips(n) {
+  let h = '<div class="pip-grid">';
+  for (let i = 0; i < 9; i++) h += `<div class="pip${PP[n].includes(i) ? ' s' : ''}"></div>`;
+  return h + '</div>';
+}
+function tileHTML(t, cls, onclick) {
+  return `<div class="tile h ${cls}" ${onclick}><div class="tile-half">${pips(t.a)}</div><div class="tile-half">${pips(t.b)}</div></div>`;
+}
+
+function setGMsg(m) { document.getElementById('gMsg').textContent = m; }
+
+// Round/Match End
+function showRoundEnd(data) {
+  const box = document.createElement('div');
+  box.className = 'overlay';
+  const reason = data.reason === 'empty_hand' ? 'Əli boşaldı' : 'Blok (ən az nöqtə)';
+  const rows = Object.entries(data.handSummary).map(([id, pts]) => {
+    const p = currentGameState?.players?.find(x => x.id === id);
+    const name = p?.name || id;
+    const t = p?.team ?? 0;
+    return `<tr><td class="t${t}">${name}</td><td>${pts} nöqtə</td></tr>`;
+  }).join('');
+  box.innerHTML = `<div class="overlay-box">
+    <h2>${data.winnerName} qazandı!</h2>
+    <p>${reason} • +${data.points} nöqtə</p>
+    <table class="score-table">${rows}</table>
+    <p style="font-size:13px;color:rgba(245,240,232,.4)">Növbəti raund 3 saniyəyə başlayır...</p>
+    <button class="btn btn-outline btn-sm" onclick="this.closest('.overlay').remove()">Bağla</button>
+  </div>`;
+  document.body.appendChild(box);
+  setTimeout(() => box.remove(), 3000);
+}
+
+function showMatchOver(data) {
+  removeAllOverlays();
+  const myTeam = currentGameState?.players?.find(p => p.id === myUser.userId)?.team ?? 0;
+  const iWon = data.matchWinner === myTeam;
+  const box = document.createElement('div');
+  box.className = 'overlay';
+  box.innerHTML = `<div class="overlay-box">
+    <h2>${iWon ? '🏆 TELEFON!' : '😔 Uduzdunuz'}</h2>
+    <p>
+      Komanda 1: ${data.telefon.team0Wins} oyun / ${data.telefon.team0Points} nöqtə<br>
+      Komanda 2: ${data.telefon.team1Wins} oyun / ${data.telefon.team1Points} nöqtə
+    </p>
+    <div style="display:flex;gap:10px">
+      <button class="btn btn-gold" onclick="rematch()">Yenidən Oyna</button>
+      <button class="btn btn-outline" onclick="goLobby()">Lobbyə qayıt</button>
+    </div>
+  </div>`;
+  document.body.appendChild(box);
+}
+
+function rematch() {
+  removeAllOverlays();
+  if (socket && currentRoom) socket.emit('rematch', { roomId: currentRoom.id });
+}
+
+function goLobby() {
+  removeAllOverlays();
+  currentRoom = null;
+  show('lobbyScreen');
+}
+
+function removeAllOverlays() {
+  document.querySelectorAll('.overlay').forEach(o => o.remove());
+}
+
+// Chat
+function toggleChat() {
+  document.getElementById('chatWrap').classList.toggle('open');
+}
+
+function sendChat() {
+  const inp = document.getElementById('chatInput');
+  const msg = inp.value.trim();
+  if (!msg || !socket || !currentRoom) return;
+  socket.emit('chat', { roomId: currentRoom.id, message: msg });
+  inp.value = '';
+}
+
+function addChat(from, message) {
+  const el = document.getElementById('chatMsgs');
+  const div = document.createElement('div');
+  div.className = 'chat-msg';
+  div.innerHTML = `<span class="cm-name">${from}:</span>${message}`;
+  el.appendChild(div);
+  el.scrollTop = el.scrollHeight;
+  // Open chat briefly
+  document.getElementById('chatWrap').classList.add('open');
+}
+
+// ── UTILS ─────────────────────────────────────────────────────────────────────
+function show(screenId) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById(screenId).classList.add('active');
+}
+
+async function apiFetch(url, method, body, auth = false) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (auth && token) headers['Authorization'] = 'Bearer ' + token;
+  try {
+    const res = await fetch(SERVER + url, { method, headers, body: body ? JSON.stringify(body) : undefined });
+    return res.json();
+  } catch { return {}; }
+}
+</script>
+</body>
+</html>
